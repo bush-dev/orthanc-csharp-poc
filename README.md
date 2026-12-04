@@ -41,6 +41,27 @@ Konfiguracja URL:
 
 Opcjonalne basic-auth: `Orthanc__Username` / `Orthanc__Password` (nie commituj sekretów).
 
+## Struktura
+
+```
+src/OrthancCsharpPoc/
+  Program.cs                         # host Generic Host + DI
+  Configuration/OrthancOptions.cs    # options pattern (URL / auth)
+  DependencyInjection/               # AddOrthancClient (typed HttpClient)
+  Orthanc/
+    IOrthancClient.cs                # kontrakt API
+    OrthancClient.cs                 # implementacja HttpClient
+    Models/                          # DTO (np. /system)
+    Anonymization/                   # AnonymizeRequest + profile
+  Hosting/
+    CliArgs.cs                       # flagi CLI
+    DemoRunner.cs                    # orkiestracja konsoli
+stubs/FoDicomHospitalPath.Stub.cs    # notatka o fo-dicom (niekompilowana)
+docker-compose.yml                   # lokalny Orthanc
+```
+
+Rejestracja: `IHttpClientFactory` + typed client `IOrthancClient` / `OrthancClient`, walidacja `OrthancOptions` przy starcie, `CancellationToken` w całym łańcuchu async.
+
 ## Co robi klient
 
 1. `GET /system`

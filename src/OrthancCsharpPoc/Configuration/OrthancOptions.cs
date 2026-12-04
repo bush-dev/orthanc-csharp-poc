@@ -2,6 +2,7 @@ namespace OrthancCsharpPoc.Configuration;
 
 /// <summary>
 /// Connection settings for an Orthanc REST endpoint (default HTTP port 8042).
+/// Bound via the options pattern from the "Orthanc" configuration section.
 /// </summary>
 public sealed class OrthancOptions
 {

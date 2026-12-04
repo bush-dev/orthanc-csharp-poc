@@ -1,142 +1,35 @@
-﻿using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using OrthancCsharpPoc.Configuration;
-using OrthancCsharpPoc.Orthanc;
+using OrthancCsharpPoc.DependencyInjection;
+using OrthancCsharpPoc.Hosting;
 
-static string? ArgValue(string[] args, string name)
+var cli = CliArgs.Parse(args);
+if (cli.Help)
 {
-    for (var i = 0; i < args.Length - 1; i++)
-    {
-        if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
-        {
-            return args[i + 1];
-        }
-    }
-
-    return null;
-}
-
-static bool HasFlag(string[] args, string name)
-    => args.Any(a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
-
-static void PrintHelp()
-{
-    Console.WriteLine(
-        """
-        OrthancCsharpPoc — C# HttpClient demo against Orthanc REST (port 8042)
-
-        Usage:
-          dotnet run --project src/OrthancCsharpPoc [-- --base-url URL] [--study-id ID] [--anonymize]
-          OrthancCsharpPoc [--base-url URL] [--study-id ID] [--anonymize] [--help]
-
-        Options:
-          --base-url URL   Orthanc base URL (default: http://localhost:8042 or appsettings/ORTHANC__BASEURL)
-          --study-id ID    Orthanc study UUID for metadata / anonymize
-          --anonymize      POST /studies/{id}/anonymize (requires --study-id or uses first study)
-          --help           Show this help
-
-        Environment (overrides appsettings.json):
-          Orthanc__BaseUrl, Orthanc__Username, Orthanc__Password
-        """);
-}
-
-if (HasFlag(args, "--help") || HasFlag(args, "-h"))
-{
-    PrintHelp();
+    CliArgs.PrintHelp();
     return 0;
 }
 
-var configuration = new ConfigurationBuilder()
-    .SetBasePath(AppContext.BaseDirectory)
-    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-    .AddEnvironmentVariables()
-    .Build();
+var builder = Host.CreateApplicationBuilder(args);
 
-var options = new OrthancOptions();
-configuration.GetSection(OrthancOptions.SectionName).Bind(options);
+builder.Services.AddOrthancClient(builder.Configuration);
 
-var baseUrlOverride = ArgValue(args, "--base-url");
-if (!string.IsNullOrWhiteSpace(baseUrlOverride))
+if (!string.IsNullOrWhiteSpace(cli.BaseUrl))
 {
-    options.BaseUrl = baseUrlOverride;
+    builder.Services.PostConfigure<OrthancOptions>(options => options.BaseUrl = cli.BaseUrl);
 }
 
-Console.WriteLine($"Orthanc base URL: {options.BaseUrl}");
-Console.WriteLine();
+builder.Services.AddSingleton<DemoRunner>();
 
-using var client = new OrthancClient(options);
+using var host = builder.Build();
 
-try
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
 {
-    Console.WriteLine("=== GET /system ===");
-    Console.WriteLine(await client.GetSystemAsync());
-    Console.WriteLine();
+    e.Cancel = true;
+    cts.Cancel();
+};
 
-    var patients = await client.ListPatientsAsync();
-    var studies = await client.ListStudiesAsync();
-    var series = await client.ListSeriesAsync();
-    var instances = await client.ListInstancesAsync();
-
-    Console.WriteLine($"Patients : {patients.Count}");
-    Console.WriteLine($"Studies  : {studies.Count}");
-    Console.WriteLine($"Series   : {series.Count}");
-    Console.WriteLine($"Instances: {instances.Count}");
-    Console.WriteLine();
-
-    if (patients.Count > 0)
-    {
-        Console.WriteLine("Patient IDs (Orthanc): " + string.Join(", ", patients.Take(10)) + (patients.Count > 10 ? "…" : ""));
-    }
-
-    if (studies.Count > 0)
-    {
-        Console.WriteLine("Study IDs (Orthanc):   " + string.Join(", ", studies.Take(10)) + (studies.Count > 10 ? "…" : ""));
-    }
-
-    Console.WriteLine();
-
-    var studyId = ArgValue(args, "--study-id");
-    if (string.IsNullOrWhiteSpace(studyId) && studies.Count > 0)
-    {
-        studyId = studies[0];
-    }
-
-    if (!string.IsNullOrWhiteSpace(studyId))
-    {
-        Console.WriteLine($"=== GET /studies/{studyId} ===");
-        Console.WriteLine(await client.GetStudyAsync(studyId));
-        Console.WriteLine();
-
-        Console.WriteLine($"=== GET /studies/{studyId}/metadata ===");
-        Console.WriteLine(await client.GetStudyMetadataAsync(studyId));
-        Console.WriteLine();
-
-        if (HasFlag(args, "--anonymize"))
-        {
-            Console.WriteLine($"=== POST /studies/{studyId}/anonymize (research profile) ===");
-            Console.WriteLine(await client.AnonymizeStudyAsync(studyId));
-            Console.WriteLine();
-            Console.WriteLine("Note: anonymize creates a new Orthanc study with synthetic identifiers (no PHI in this PoC).");
-        }
-    }
-    else
-    {
-        Console.WriteLine("No studies in Orthanc yet. Upload sample DICOM (anonymized) or skip metadata/anonymize demos.");
-        Console.WriteLine("Example after upload: dotnet run --project src/OrthancCsharpPoc -- --anonymize");
-    }
-
-    Console.WriteLine();
-    Console.WriteLine("Hospital/native DICOM path (INFINITT): see stubs/FoDicomHospitalPath.Stub.cs — not implemented here.");
-    return 0;
-}
-catch (HttpRequestException ex)
-{
-    Console.Error.WriteLine("HTTP error talking to Orthanc:");
-    Console.Error.WriteLine(ex.Message);
-    Console.Error.WriteLine("Is Orthanc running? Try: docker compose up -d");
-    return 1;
-}
-catch (Exception ex)
-{
-    Console.Error.WriteLine(ex);
-    return 1;
-}
+var runner = host.Services.GetRequiredService<DemoRunner>();
+return await runner.RunAsync(cli, cts.Token);
