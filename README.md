@@ -28,6 +28,9 @@ dotnet run --project src/OrthancCsharpPoc
 
 # 3. Po wgraniu przykładowego DICOM (już zanonimizowanego) — metadane + anonimizacja
 dotnet run --project src/OrthancCsharpPoc -- --anonymize
+
+# 4. Testy (unit zawsze; e2e skip, jeśli Orthanc nie działa na :8042)
+dotnet test
 ```
 
 Konfiguracja URL:
