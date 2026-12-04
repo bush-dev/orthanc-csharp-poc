@@ -1,0 +1,9 @@
+{
+  "Name": "OrthancCsharpPoc",
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "HttpPort": 8042,
+  "DicomPort": 4242,
+  "DicomAet": "ORTHANC",
+  "OverwriteInstances": false
+}

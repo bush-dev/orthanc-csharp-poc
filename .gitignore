@@ -1,0 +1,38 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.DotSettings.user
+project.lock.json
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+## Secrets / local overrides (never commit real credentials or PHI)
+appsettings.*.json
+!appsettings.json
+*.pfx
+*.pem
+.env
+.env.*
+
+## DICOM / patient data (PoC must stay free of real PHI)
+*.dcm
+*.dicom
+data/
+samples/private/
+
+## OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*~
+
+## Docker
+docker-data/

@@ -1,0 +1,16 @@
+# Local Orthanc for the C# HttpClient PoC (HTTP 8042, DICOM 4242).
+# Optional JSON under docker/orthanc.json documents RemoteAccess / no-auth for demos.
+services:
+  orthanc:
+    image: jodogne/orthanc:1.12.4
+    container_name: orthanc-csharp-poc
+    ports:
+      - "8042:8042"   # HTTP REST / Orthanc Explorer
+      - "4242:4242"   # DICOM
+    volumes:
+      - orthanc-storage:/var/lib/orthanc/db
+      - ./docker/orthanc.json:/etc/orthanc/orthanc.json:ro
+    restart: unless-stopped
+
+volumes:
+  orthanc-storage:
