@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using OrthancCsharpPoc.Configuration;
+using OrthancCsharpPoc.Dicom;
 using OrthancCsharpPoc.Orthanc;
 
 namespace OrthancCsharpPoc.Hosting;
@@ -26,6 +27,39 @@ public sealed class DemoRunner
 
         try
         {
+            if (!string.IsNullOrWhiteSpace(cli.WriteSampleDicomPath))
+            {
+                Console.WriteLine($"=== fo-dicom: zapis syntetycznego DICOM → {cli.WriteSampleDicomPath} ===");
+                Console.WriteLine(FoDicomLocalDemo.ScopeNote);
+                await FoDicomLocalDemo
+                    .WriteSyntheticSecondaryCaptureAsync(cli.WriteSampleDicomPath, cancellationToken)
+                    .ConfigureAwait(false);
+                Console.WriteLine("Zapisano (bez PHI).");
+                Console.WriteLine();
+            }
+
+            if (!string.IsNullOrWhiteSpace(cli.UploadPath))
+            {
+                if (!File.Exists(cli.UploadPath))
+                {
+                    Console.Error.WriteLine($"Nie znaleziono pliku DICOM: {cli.UploadPath}");
+                    return 1;
+                }
+
+                Console.WriteLine($"=== POST /instances ← {cli.UploadPath} ===");
+                await using var stream = File.OpenRead(cli.UploadPath);
+                var upload = await _client.UploadInstanceAsync(stream, cancellationToken).ConfigureAwait(false);
+                Console.WriteLine(Pretty(upload));
+                Console.WriteLine();
+
+                if (string.IsNullOrWhiteSpace(cli.StudyId)
+                    && upload.TryGetProperty("ParentStudy", out var parentStudy)
+                    && parentStudy.ValueKind == JsonValueKind.String)
+                {
+                    cli = cli with { StudyId = parentStudy.GetString() };
+                }
+            }
+
             Console.WriteLine("=== GET /system ===");
             var system = await _client.GetSystemAsync(cancellationToken).ConfigureAwait(false);
             Console.WriteLine(JsonSerializer.Serialize(system, PrettyJson));
@@ -92,14 +126,18 @@ public sealed class DemoRunner
             else
             {
                 Console.WriteLine(
-                    "Brak badań w Orthancu. Wgraj przykładowy DICOM (już zanonimizowany) albo pomiń demo metadanych/anonimizacji.");
+                    "Brak badań w Orthancu. Wgraj DICOM albo wygeneruj przykładowy plik:");
                 Console.WriteLine(
-                    "Przykład po wgraniu: dotnet run --project src/OrthancCsharpPoc -- --anonymize");
+                    "  dotnet run --project src/OrthancCsharpPoc -- --write-sample-dicom /tmp/sample.dcm");
+                Console.WriteLine(
+                    "  dotnet run --project src/OrthancCsharpPoc -- --upload /tmp/sample.dcm --anonymize");
             }
 
             Console.WriteLine();
             Console.WriteLine(
-                "Ścieżka szpitalna / natywny DICOM (INFINITT): zobacz stubs/FoDicomHospitalPath.Stub.cs — niezaimplementowane tutaj.");
+                "Ścieżka szpitalna / natywny DICOM (INFINITT): tylko notatka w stubs/FoDicomHospitalPath.Stub.cs — niezaimplementowane.");
+            Console.WriteLine(
+                "fo-dicom w tym PoC: lokalny syntetyczny DICOM (Dicom/FoDicomLocalDemo.cs), nie klient PACS.");
             return 0;
         }
         catch (HttpRequestException ex)

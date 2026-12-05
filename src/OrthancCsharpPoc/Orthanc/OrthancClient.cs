@@ -83,6 +83,27 @@ public sealed class OrthancClient : IOrthancClient
         return await ReadJsonElementAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<JsonElement> UploadInstanceAsync(
+        Stream dicomStream,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dicomStream);
+        if (!dicomStream.CanRead)
+        {
+            throw new ArgumentException("DICOM stream must be readable.", nameof(dicomStream));
+        }
+
+        using var content = new StreamContent(dicomStream);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/dicom");
+
+        using var response = await _http
+            .PostAsync("instances", content, cancellationToken)
+            .ConfigureAwait(false);
+
+        await EnsureSuccessAsync(response, "POST instances", cancellationToken).ConfigureAwait(false);
+        return await ReadJsonElementAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task<IReadOnlyList<string>> GetIdListAsync(string relativePath, CancellationToken cancellationToken)
     {
         using var response = await _http.GetAsync(relativePath, cancellationToken).ConfigureAwait(false);

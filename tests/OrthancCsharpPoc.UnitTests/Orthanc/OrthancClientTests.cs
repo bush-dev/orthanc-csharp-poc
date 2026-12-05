@@ -154,6 +154,36 @@ public sealed class OrthancClientTests
         Assert.Throws<ArgumentNullException>(() => new OrthancClient(null!));
     }
 
+    [Fact]
+    public async Task UploadInstanceAsync_PostsDicomBytesToInstances()
+    {
+        var handler = new RecordingHttpMessageHandler(
+            HttpStatusCode.OK,
+            """{"ID":"inst-1","ParentStudy":"study-1","Status":"Success"}""");
+        using var http = CreateClient(handler);
+        var sut = new OrthancClient(http);
+        var payload = "DICM-SYNTHETIC"u8.ToArray();
+
+        await using var stream = new MemoryStream(payload);
+        var result = await sut.UploadInstanceAsync(stream);
+
+        Assert.Equal("inst-1", result.GetProperty("ID").GetString());
+        Assert.Equal("study-1", result.GetProperty("ParentStudy").GetString());
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.Equal("/instances", handler.Requests[0].RequestUri!.AbsolutePath);
+        Assert.Equal("application/dicom", handler.Requests[0].Content!.Headers.ContentType!.MediaType);
+        Assert.Equal("DICM-SYNTHETIC", handler.RequestBodies[0]);
+    }
+
+    [Fact]
+    public async Task UploadInstanceAsync_RejectsNullStream()
+    {
+        using var http = CreateClient(new RecordingHttpMessageHandler(HttpStatusCode.OK, "{}"));
+        var sut = new OrthancClient(http);
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => sut.UploadInstanceAsync(null!));
+    }
+
     private static HttpClient CreateClient(HttpMessageHandler handler)
         => new(handler) { BaseAddress = new Uri("http://localhost:8042/") };
 }

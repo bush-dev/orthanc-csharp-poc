@@ -28,4 +28,12 @@ public interface IOrthancClient
         string studyId,
         AnonymizeRequest? request = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// POST /instances — upload a raw DICOM file (application/dicom).
+    /// Returns Orthanc JSON (<c>ID</c>, <c>ParentStudy</c>, …).
+    /// </summary>
+    Task<JsonElement> UploadInstanceAsync(
+        Stream dicomStream,
+        CancellationToken cancellationToken = default);
 }

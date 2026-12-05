@@ -4,6 +4,8 @@ namespace OrthancCsharpPoc.Hosting;
 public sealed record CliArgs(
     string? BaseUrl,
     string? StudyId,
+    string? UploadPath,
+    string? WriteSampleDicomPath,
     bool Anonymize,
     bool Help)
 {
@@ -11,6 +13,8 @@ public sealed record CliArgs(
     {
         string? baseUrl = null;
         string? studyId = null;
+        string? uploadPath = null;
+        string? writeSampleDicomPath = null;
         var anonymize = false;
         var help = false;
 
@@ -33,9 +37,17 @@ public sealed record CliArgs(
             {
                 studyId = args[++i];
             }
+            else if (IsFlag(arg, "--upload") && i + 1 < args.Length)
+            {
+                uploadPath = args[++i];
+            }
+            else if (IsFlag(arg, "--write-sample-dicom") && i + 1 < args.Length)
+            {
+                writeSampleDicomPath = args[++i];
+            }
         }
 
-        return new CliArgs(baseUrl, studyId, anonymize, help);
+        return new CliArgs(baseUrl, studyId, uploadPath, writeSampleDicomPath, anonymize, help);
     }
 
     public static void PrintHelp()
@@ -45,13 +57,19 @@ public sealed record CliArgs(
             OrthancCsharpPoc — klient Orthanc REST (HttpClient, port 8042)
 
             Użycie:
-              dotnet run --project src/OrthancCsharpPoc [-- --base-url URL] [--study-id ID] [--anonymize]
+              dotnet run --project src/OrthancCsharpPoc -- [opcje]
 
             Opcje:
-              --base-url URL   Bazowy URL Orthanca (domyślnie: http://localhost:8042)
-              --study-id ID    UUID badania Orthanc (metadane / anonimizacja)
-              --anonymize      POST /studies/{id}/anonymize
-              --help           Pomoc
+              --base-url URL              Bazowy URL Orthanca (domyślnie: http://localhost:8042)
+              --study-id ID               UUID badania Orthanc (metadane / anonimizacja)
+              --upload PATH.dcm           POST /instances — wgraj plik DICOM
+              --write-sample-dicom PATH   Zapisz syntetyczny DICOM (fo-dicom, bez PHI)
+              --anonymize                 POST /studies/{id}/anonymize
+              --help                      Pomoc
+
+            Przykłady:
+              dotnet run --project src/OrthancCsharpPoc -- --write-sample-dicom /tmp/sample.dcm
+              dotnet run --project src/OrthancCsharpPoc -- --upload /tmp/sample.dcm --anonymize
 
             Konfiguracja (appsettings / env):
               Orthanc__BaseUrl, Orthanc__Username, Orthanc__Password

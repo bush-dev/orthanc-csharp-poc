@@ -21,15 +21,9 @@ public sealed class OrthancE2ETests
         Assert.Equal(8042, system.HttpPort ?? 8042);
 
         var dicomBytes = SyntheticDicom.CreateSecondaryCaptureBytes();
-        using var content = new ByteArrayContent(dicomBytes);
-        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/dicom");
-
-        using var uploadResponse = await http.PostAsync("instances", content);
-        uploadResponse.EnsureSuccessStatusCode();
-
-        await using var uploadStream = await uploadResponse.Content.ReadAsStreamAsync();
-        using var uploadJson = await JsonDocument.ParseAsync(uploadStream);
-        var parentStudy = uploadJson.RootElement.GetProperty("ParentStudy").GetString();
+        await using var dicomStream = new MemoryStream(dicomBytes);
+        var uploadJson = await client.UploadInstanceAsync(dicomStream);
+        var parentStudy = uploadJson.GetProperty("ParentStudy").GetString();
         Assert.False(string.IsNullOrWhiteSpace(parentStudy));
 
         var patients = await client.ListPatientsAsync();
